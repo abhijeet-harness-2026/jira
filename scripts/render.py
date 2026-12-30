@@ -310,7 +310,7 @@ def render_dashboard(data):
 
     sprint_body = '''<div class="sprint-picker"><label for="sprintSelect">Sprint</label><select id="sprintSelect"></select><span class="sprint-total" id="sprintTotalNote"></span></div>
 <div class="legend"><span><i class="dot" style="background:var(--c-done)"></i>Resolved in sprint</span><span><i class="dot" style="background:var(--c-wip)"></i>Added in sprint, still open</span><span><i class="dot" style="background:var(--c-todo)"></i>Carried over, still open</span></div><svg id="sprintChart" viewBox="0 0 1010 346"></svg>'''
-    parts.append(section("Team Workload - Sprint", "Latest periods appended from current creation, resolution, and open-status data; older changelog-based periods preserved", sprint_body))
+    parts.append(section("Team Workload - Sprint", "14-day periods from Feb 2, 2026 onward · recomputed from current creation, resolution, and open-status data", sprint_body))
     parts.append(section("Backlog forecast — release timing", "Simple throughput forecast, not a Monte Carlo simulation", forecast_cards(data)))
 
     tracker = f'''<section id="backlog-tracker"><div class="section-head"><h2>Backlog Tracker</h2><div class="note">{data["todo"]} open "To Do" items, assigned across the team · sortable and searchable</div></div><div class="panel">
@@ -322,6 +322,6 @@ def render_dashboard(data):
 
     parts.append(f'''<footer><div><b>Methodology.</b> Open = To Do + In Progress. Backlog = To Do. Cycle time uses calendar days from creation to resolution. Velocity is issue throughput per two-week period, not story points; averages use the six most recent completed periods. Done issues without a resolution date use the updated timestamp as a documented fallback ({data["missing_resolution"]} in this refresh).</div>
 <div style="margin-top:8px;"><b>Data source.</b> Jira Cloud filter 48705, {data["total"]:,} issues as of {e(as_of_label)}. Historical backlog is reconstructed from creation and effective resolution dates. Reporter themes use an approximate keyword classifier and are not hand-reviewed.</div>
-<div style="margin-top:6px;"><b>Team Workload - Sprint note.</b> Older changelog-based periods are preserved. Newer periods are appended from the current snapshot without changelog reconstruction; carried-over values approximate currently open work by creation date.</div></footer>
+<div style="margin-top:6px;"><b>Team Workload - Sprint note.</b> Every sprint is a 14-calendar-day window starting Feb 2, 2026. All periods are recomputed from the current snapshot without changelog reconstruction; carried-over values approximate currently open work by creation date.</div></footer>
 </div><script>{workload_js}</script><script>{sprint_js}</script><script>{backlog_js}</script></body></html>''')
     return "".join(parts)

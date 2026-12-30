@@ -125,10 +125,14 @@ class DashboardTests(unittest.TestCase):
         baseline["s22"]["range"] = "in progress"
         extended = extend_sprint_data(self.data, baseline)
         self.assertEqual(len(extended), 24)
+        self.assertEqual(extended["s1"]["label"], "Feb 02–15, 2026")
+        self.assertEqual(extended["s2"]["label"], "Feb 16–Mar 01, 2026")
+        self.assertEqual(extended["s22"]["range"], "full sprint")
         self.assertEqual(extended["s23"]["label"], "Dec 07–20, 2026")
         self.assertEqual(extended["s23"]["range"], "most recent full sprint")
-        self.assertEqual(extended["s24"]["label"], "Dec 21–28, 2026")
-        self.assertTrue(extended["s24"]["range"].startswith("in progress"))
+        self.assertEqual(extended["s24"]["label"], "Dec 21–Jan 03, 2027")
+        self.assertEqual(extended["s24"]["range"], "in progress · day 8 of 14")
+        self.assertEqual(self.data["periods"][-1]["end"].isoformat(), "2027-01-03")
         self.assertGreaterEqual(extended["s23"]["data"]["Austin Lai"][0], 1)
         for sprint in extended.values():
             for resolved, added, carried, ages in sprint["data"].values():

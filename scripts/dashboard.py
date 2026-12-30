@@ -114,8 +114,8 @@ def sprint_periods(as_of):
     starts = [current - timedelta(days=14 * offset) for offset in reversed(range(7))]
     periods = []
     for start in starts:
-        end = min(start + timedelta(days=13), as_of.date())
-        periods.append({"start": start, "end": end, "partial": start + timedelta(days=13) > as_of.date()})
+        end = start + timedelta(days=13)
+        periods.append({"start": start, "end": end, "partial": end > as_of.date()})
     return periods
 
 
@@ -182,21 +182,20 @@ def classify_theme(summary):
     return "Other"
 
 
-def extend_sprint_data(data, baseline):
-    extended = dict(baseline)
-    last_index = max((int(key[1:]) for key in extended if key.startswith("s")), default=0)
-    last_end = SPRINT_ANCHOR + timedelta(days=max(0, last_index - 1) * 14 + 13) if last_index else SPRINT_ANCHOR - timedelta(days=1)
-    for sprint in extended.values():
-        if sprint.get("range") == "most recent full sprint":
-            sprint["range"] = "full sprint"
-
-    new_entries = []
-    start = last_end + timedelta(days=1)
+def extend_sprint_data(data, baseline=None):
+    extended = {}
+    start = SPRINT_ANCHOR
+    index = 1
     while start <= data["as_of"].date():
-        end = min(start + timedelta(days=13), data["as_of"].date())
-        partial = end < start + timedelta(days=13)
-        last_index += 1
-        entry = {"label": sprint_date_label(start, end), "range": "in progress · current snapshot" if partial else "full sprint", "data": {}}
+        end = start + timedelta(days=13)
+        through = min(end, data["as_of"].date())
+        partial = through < end
+        day_number = (through - start).days + 1
+        entry = {
+            "label": sprint_date_label(start, end),
+            "range": f"in progress · day {day_number} of 14" if partial else "full sprint",
+            "data": {},
+        }
         for person in data["workloads_all"]:
             name = person["name"]
             resolved = added = carried = 0
@@ -204,22 +203,21 @@ def extend_sprint_data(data, baseline):
             for issue in data["issues"]:
                 if issue["assignee"] != name:
                     continue
-                if issue["resolution"] and start <= issue["resolution"].date() <= end:
+                if issue["resolution"] and start <= issue["resolution"].date() <= through:
                     resolved += 1
                 if issue["status_category"] == "Done":
                     continue
                 created = issue["created"].date()
-                if start <= created <= end:
+                if start <= created <= through:
                     added += 1
                 elif created < start:
                     carried += 1
-                    days = (end - created).days
-                    ages[age_bucket(days)] += 1
+                    ages[age_bucket((through - created).days)] += 1
             entry["data"][name] = [resolved, added, carried, ages]
-        new_entries.append((f"s{last_index}", entry))
+        extended[f"s{index}"] = entry
+        index += 1
         start += timedelta(days=14)
 
-    extended.update(new_entries)
     full_keys = [key for key, value in extended.items() if not value["range"].startswith("in progress")]
     if full_keys:
         extended[full_keys[-1]]["range"] = "most recent full sprint"
@@ -230,8 +228,6 @@ def sprint_date_label(start, end):
     months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
     left = f"{months[start.month - 1]} {start.day:02d}"
     right = f"{months[end.month - 1]} {end.day:02d}"
-    if start.year != end.year:
-        return f"{left}, {start.year}–{right}, {end.year}"
     if start.month == end.month:
         return f"{months[start.month - 1]} {start.day:02d}–{end.day:02d}, {start.year}"
     return f"{left}–{right}, {end.year}"
