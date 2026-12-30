@@ -7,6 +7,8 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
+from dashboard import extend_sprint_data
+
 ROOT = Path(__file__).resolve().parents[1]
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 AGE_COLORS = ("var(--c-age1)", "var(--c-age2)", "var(--c-age3)", "var(--c-age4)")
@@ -250,7 +252,7 @@ def section(title, note, body):
 def render_dashboard(data):
     root = ROOT / "dashboard"
     style = (root / "style.css").read_text()
-    sprint_data = json.loads((root / "sprint_data.json").read_text())
+    sprint_data = extend_sprint_data(data, json.loads((root / "sprint_data.json").read_text()))
     sprint_js = (root / "sprint.js").read_text().replace("__SPRINT_DATA__", script_json(sprint_data))
     backlog_js = (root / "backlog.js").read_text().replace("__ROWS__", script_json(data["backlog_rows"]))
     workload_js = (root / "workload.js").read_text()
@@ -308,7 +310,7 @@ def render_dashboard(data):
 
     sprint_body = '''<div class="sprint-picker"><label for="sprintSelect">Sprint</label><select id="sprintSelect"></select><span class="sprint-total" id="sprintTotalNote"></span></div>
 <div class="legend"><span><i class="dot" style="background:var(--c-done)"></i>Resolved in sprint</span><span><i class="dot" style="background:var(--c-wip)"></i>Added in sprint, still open</span><span><i class="dot" style="background:var(--c-todo)"></i>Carried over, still open</span></div><svg id="sprintChart" viewBox="0 0 1010 346"></svg>'''
-    parts.append(section("Team Workload - Sprint", "Carried forward from the Dec 28, 2026 artifact; changelog reconstruction is not run by this refresh", sprint_body))
+    parts.append(section("Team Workload - Sprint", "Latest periods appended from current creation, resolution, and open-status data; older changelog-based periods preserved", sprint_body))
     parts.append(section("Backlog forecast — release timing", "Simple throughput forecast, not a Monte Carlo simulation", forecast_cards(data)))
 
     tracker = f'''<section id="backlog-tracker"><div class="section-head"><h2>Backlog Tracker</h2><div class="note">{data["todo"]} open "To Do" items, assigned across the team · sortable and searchable</div></div><div class="panel">
@@ -320,6 +322,6 @@ def render_dashboard(data):
 
     parts.append(f'''<footer><div><b>Methodology.</b> Open = To Do + In Progress. Backlog = To Do. Cycle time uses calendar days from creation to resolution. Velocity is issue throughput per two-week period, not story points; averages use the six most recent completed periods. Done issues without a resolution date use the updated timestamp as a documented fallback ({data["missing_resolution"]} in this refresh).</div>
 <div style="margin-top:8px;"><b>Data source.</b> Jira Cloud filter 48705, {data["total"]:,} issues as of {e(as_of_label)}. Historical backlog is reconstructed from creation and effective resolution dates. Reporter themes use an approximate keyword classifier and are not hand-reviewed.</div>
-<div style="margin-top:6px;"><b>Team Workload - Sprint note.</b> The sprint picker is carried forward unchanged from the Dec 28, 2026 artifact because changelog-reconstructed sprint history is not refreshed by this pipeline.</div></footer>
+<div style="margin-top:6px;"><b>Team Workload - Sprint note.</b> Older changelog-based periods are preserved. Newer periods are appended from the current snapshot without changelog reconstruction; carried-over values approximate currently open work by creation date.</div></footer>
 </div><script>{workload_js}</script><script>{sprint_js}</script><script>{backlog_js}</script></body></html>''')
     return "".join(parts)

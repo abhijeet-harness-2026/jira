@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from dashboard import age_bucket, compute_dashboard
+from dashboard import age_bucket, compute_dashboard, extend_sprint_data
 from refresh_jira import JiraClient, merge_issues, reconcile_cache, refresh
 from render import render_dashboard
 from validate_dashboard import validate
@@ -118,6 +118,21 @@ class DashboardTests(unittest.TestCase):
         html = render_dashboard(compute_dashboard(issues, AS_OF))
         self.assertNotIn('</script><img src=x onerror=alert(1)>', html)
         self.assertIn('\\u003c/script\\u003e\\u003cimg', html)
+
+    def test_sprint_data_appends_latest_periods(self):
+        baseline = {f"s{index}": {"label": f"Sprint {index}", "range": "full sprint", "data": {}} for index in range(1, 23)}
+        baseline["s21"]["range"] = "most recent full sprint"
+        baseline["s22"]["range"] = "in progress"
+        extended = extend_sprint_data(self.data, baseline)
+        self.assertEqual(len(extended), 24)
+        self.assertEqual(extended["s23"]["label"], "Dec 07–20, 2026")
+        self.assertEqual(extended["s23"]["range"], "most recent full sprint")
+        self.assertEqual(extended["s24"]["label"], "Dec 21–28, 2026")
+        self.assertTrue(extended["s24"]["range"].startswith("in progress"))
+        self.assertGreaterEqual(extended["s23"]["data"]["Austin Lai"][0], 1)
+        for sprint in extended.values():
+            for resolved, added, carried, ages in sprint["data"].values():
+                self.assertEqual(sum(ages), carried)
 
     def test_merge_replaces_and_appends_by_key(self):
         cached = [make_issue("HDH-1", "To Do", "2026-01-01")]

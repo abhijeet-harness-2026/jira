@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from dashboard import age_days
+from dashboard import age_days, extend_sprint_data
 from render import (
     AGE_COLORS, AGE_LABELS, ROOT, backlog_share_chart, date_label, donut,
     epics_table, e, fmt, forecast_cards, horizontal_bars, month_label,
@@ -54,7 +54,7 @@ def comprehensive_workload_svg(data):
 def render_global_dashboard(data):
     root = ROOT / "dashboard"
     style = (root / "style.css").read_text()
-    sprint_data = json.loads((root / "global_sprint_data.json").read_text())
+    sprint_data = extend_sprint_data(data, json.loads((root / "global_sprint_data.json").read_text()))
     sprint_js = (root / "global_sprint.js").read_text().replace("__SPRINT_DATA__", script_json(sprint_data))
     as_of_label = date_label(data["as_of"].date())
     first_month = data["monthly"][0]["month"]
@@ -100,13 +100,13 @@ def render_global_dashboard(data):
     parts.append(section("Team Workload - 2026", f'Created on or after Feb 1, 2026 · {len(data["workloads_2026"])} assignees', workload_legend + workload_svg(data["workloads_2026"], "wl-global-2026")))
     sprint_body = '''<div class="sprint-picker"><label for="sprintSelect">Sprint</label><select id="sprintSelect"></select><span class="sprint-total" id="sprintTotalNote"></span></div>
 <div class="legend"><span><i class="dot" style="background:var(--c-done)"></i>Resolved in sprint</span><span><i class="dot" style="background:var(--c-wip)"></i>Added in sprint, still open</span><span><i class="dot" style="background:var(--c-todo)"></i>Carried over, still open</span></div><svg id="sprintChart" viewBox="0 0 1010 346"></svg>'''
-    parts.append(section("Team Workload - Sprint", "Carried forward from the Dec 28, 2026 artifact; changelog reconstruction is not run by this refresh", sprint_body))
+    parts.append(section("Team Workload - Sprint", "Latest periods appended from current creation, resolution, and open-status data; older changelog-based periods preserved", sprint_body))
     parts.append(section("Team Workload - Comprehensive", f'All-time · {len(data["workloads_all"])} assignees · per-person open-item sparklines use endpoints with linear interpolation', workload_legend + comprehensive_workload_svg(data)))
     parts.append(section("Backlog forecast — release timing", "Simple throughput forecast, not a Monte Carlo simulation", forecast_cards(data)))
     parts.append(section("Active initiatives (epics)", f'{len(data["active_epics"])} open of {data["epic_count"]} tracked', f'<div class="table-wrap"><table><thead><tr><th>Key</th><th>Initiative</th><th>Project</th><th>Owner</th><th>Status</th></tr></thead><tbody>{epics_table(data)}</tbody></table></div>'))
     parts.append(f'<section><div class="section-head"><h2>Risks &amp; recommendations</h2><div class="note">Computed from the same refreshed dataset</div></div>{risk_callouts(data)}</section>')
     parts.append(f'''<footer><div><b>Methodology.</b> Open = To Do + In Progress. Backlog = To Do. Cycle time uses calendar days from creation to resolution. Velocity is issue throughput per two-week period, not story points; averages use the six most recent completed periods. Done issues without a resolution date use the updated timestamp as a documented fallback ({data["missing_resolution"]} in this refresh).</div>
 <div style="margin-top:8px;"><b>Data source.</b> Jira Cloud filter 53294, {data["total"]:,} issues as of {e(as_of_label)}. Historical backlog is reconstructed from creation and effective resolution dates. Comprehensive sparklines use each person's first/current open-item endpoints with linear interpolation, not a month-by-month reconstruction.</div>
-<div style="margin-top:6px;"><b>Team Workload - Sprint note.</b> The sprint picker is carried forward unchanged from the Dec 28, 2026 artifact because changelog-reconstructed sprint history is not refreshed by this pipeline.</div></footer>
+<div style="margin-top:6px;"><b>Team Workload - Sprint note.</b> Older changelog-based periods are preserved. Newer periods are appended from the current snapshot without changelog reconstruction; carried-over values approximate currently open work by creation date.</div></footer>
 </div><script>{sprint_js}</script></body></html>''')
     return "".join(parts)

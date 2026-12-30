@@ -11,7 +11,7 @@
       opt.textContent = SPRINT_DATA[key].label;
       sel.appendChild(opt);
     });
-    sel.value = "s21";
+    sel.value = Object.keys(SPRINT_DATA)[Object.keys(SPRINT_DATA).length - 1];
 
     function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
 
