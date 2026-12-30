@@ -141,7 +141,17 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual([issue["key"] for issue in merged], ["HDH-2"])
         self.assertEqual(notes, [])
 
-    def test_reconcile_unexplained_stale_key_fails(self):
+    def test_reconcile_adds_live_missing_payload_and_removes_stale_key(self):
+        stale = make_issue("OLD-1", "To Do", "2026-01-01")
+        existing = make_issue("HDH-1", "To Do", "2026-01-01")
+        added = make_issue("HDH-2", "To Do", "2026-12-29")
+        merged, notes = reconcile_cache(
+            [stale, existing], 2, [existing, added], {"HDH-2"}, [added],
+        )
+        self.assertEqual({issue["key"] for issue in merged}, {"HDH-1", "HDH-2"})
+        self.assertIn("OLD-1 removed (no longer in the live saved filter)", notes)
+
+    def test_reconcile_missing_live_payload_fails(self):
         old = make_issue("OLD-1", "To Do", "2026-01-01")
         live = make_issue("HDH-2", "To Do", "2026-01-01")
         with self.assertRaisesRegex(RuntimeError, "publication stopped"):

@@ -77,7 +77,7 @@ def merge_issues(cached, delta):
     return [merged[key] for key in sorted(merged)]
 
 
-def reconcile_cache(merged, authoritative_count, live_issues, added_keys):
+def reconcile_cache(merged, authoritative_count, live_issues, added_keys, missing_issue_payloads=None):
     live_by_key = {issue["key"]: issue for issue in live_issues}
     merged_by_key = {issue["key"]: issue for issue in merged}
     if len(merged) == authoritative_count and set(merged_by_key) == set(live_by_key):
@@ -85,6 +85,16 @@ def reconcile_cache(merged, authoritative_count, live_issues, added_keys):
     stale_keys = set(merged_by_key) - set(live_by_key)
     missing_keys = set(live_by_key) - set(merged_by_key)
     reconciliations = []
+
+    if missing_keys:
+        supplied = {issue["key"]: issue for issue in missing_issue_payloads or []}
+        if set(supplied) != missing_keys:
+            raise RuntimeError(
+                "Jira cache reconciliation is missing full payloads for live keys; publication stopped. "
+                f"required={sorted(missing_keys)[:20]}, supplied={sorted(supplied)[:20]}"
+            )
+        merged_by_key.update(supplied)
+        added_keys = set(added_keys) | missing_keys
 
     for new_key in sorted(set(added_keys) & set(merged_by_key)):
         summary = (merged_by_key[new_key].get("fields") or {}).get("summary") or ""
@@ -99,6 +109,10 @@ def reconcile_cache(merged, authoritative_count, live_issues, added_keys):
             reconciliations.append(f"{old_key} -> {new_key} (exact summary match)")
             del merged_by_key[old_key]
             stale_keys.remove(old_key)
+
+    for stale_key in sorted(stale_keys):
+        reconciliations.append(f"{stale_key} removed (no longer in the live saved filter)")
+        del merged_by_key[stale_key]
 
     if set(merged_by_key) != set(live_by_key):
         stale = sorted(set(merged_by_key) - set(live_by_key))
@@ -161,7 +175,15 @@ def refresh(client, state_dir, full=False, now=None, filter_id=FILTER_ID):
     authoritative_count = client.count(base_jql)
     if len(merged) != authoritative_count:
         live_issues = client.search_all(base_jql, fields=["summary"])
-        merged, reconciliations = reconcile_cache(merged, authoritative_count, live_issues, added_keys)
+        missing_keys = sorted({issue["key"] for issue in live_issues} - {issue["key"] for issue in merged})
+        missing_payloads = []
+        if missing_keys:
+            keys_jql = ", ".join(f'"{key}"' for key in missing_keys)
+            missing_payloads = client.search_all(f"key IN ({keys_jql})")
+        added_keys = set(added_keys) | set(missing_keys)
+        merged, reconciliations = reconcile_cache(
+            merged, authoritative_count, live_issues, added_keys, missing_payloads,
+        )
         authoritative_count = len(merged)
     else:
         reconciliations = []
