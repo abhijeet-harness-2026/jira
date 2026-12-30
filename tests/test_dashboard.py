@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -270,6 +271,10 @@ class PublicCommandTests(unittest.TestCase):
             self.assertIn("Doc Squad Dashboard", html)
             self.assertIn("filter 48705", html)
             self.assertNotIn("__ROWS__", html)
+            all_workload = re.search(r'<svg id="wl-all"[^>]*>', html).group(0)
+            self.assertIn('style="display:none"', all_workload)
+            self.assertNotIn('hidden="hidden"', all_workload)
+            self.assertIn('function wlShow(which)', html)
 
 
 if __name__ == "__main__":

@@ -182,7 +182,7 @@ def donut(data):
 def workload_svg(rows, element_id, hidden=False):
     height = max(80, len(rows) * 30 + 20)
     maximum = max((row["total"] for row in rows), default=1)
-    hidden_attr = ' hidden="hidden"' if hidden else ''
+    hidden_attr = ' style="display:none"' if hidden else ''
     output = [f'<svg id="{element_id}" viewBox="0 0 1010 {height}"{hidden_attr}>']
     for index, row in enumerate(rows):
         y = 10 + index * 30
